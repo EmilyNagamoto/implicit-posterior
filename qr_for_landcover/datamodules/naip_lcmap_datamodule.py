@@ -1,8 +1,14 @@
 import sys
+import numpy as np
+import rasterio
+from rasterio.windows import Window
+from pathlib import Path
+import random
 from typing import Any, Callable, Dict, List, Optional, Sequence
 import torch
 import torch.nn.functional as F
-from torch.utils.data import DataLoader
+from torch.utils.data import Dataset, DataLoader
+import pytorch_lightening as pl
 from torchvision.transforms import Compose
 
 from torchgeo.samplers.single import GridGeoSampler
@@ -10,6 +16,67 @@ from torchgeo.samplers.single import GridGeoSampler
 from torchgeo.datasets import RasterDataset, stack_samples
 from torchgeo.samplers import RandomGeoSampler
 
+
+
+class NAIPLCMAPDataModule (pl.LighteningDataModule):
+     """LightningDataModule class for NAIP_LCMAP prior pairs, mimic Chesapeake.
+    """
+     def __init__(
+        self,
+        root_dir: str,
+        train_splits: List[str],
+        val_splits: List[str],
+        test_splits: List[str],
+        patches_per_tile: int = 200,
+        patch_size: int = 256,
+        batch_size: int = 64,
+        num_workers: int = 0,
+        prior_smoothing_constant: float = 1e-4,
+        **kwargs: Any,
+    ) -> None:
+         """Initialize a LightningDataModule for Chesapeake CVPR based DataLoaders.
+        Args:
+            root_dir: The ``root`` arugment to pass to the ChesapeakeCVPR Dataset
+                classes
+            train_splits: The splits used to train the model, e.g. ["ny-train"]
+            val_splits: The splits used to validate the model, e.g. ["ny-val"]
+            test_splits: The splits used to test the model, e.g. ["ny-test"]
+            patches_per_tile: The number of patches per tile to sample
+            patch_size: The size of each patch in pixels (test patches will be 1.5 times
+                this size)
+            batch_size: The batch size to use in all created DataLoaders
+            num_workers: The number of workers to use in all created DataLoaders
+            class_set: The high-resolution land cover class set to use - 5 or 7
+            use_prior_labels: Flag for using a prior over high-resolution classes
+                instead of the high-resolution labels themselves
+            prior_smoothing_constant: additive smoothing to add when using prior labels
+        Raises:
+            ValueError: if ``use_prior_labels`` is used with ``class_set==7``
+        """
+        print(train_splits)
+        super().__init__(root_dir, train_splits, val_splits, test_splits, patches_per_tile, patch_size, batch_size, num_workers, 5, True, prior_smoothing_constant)
+        self.layers = [
+            "naip-new",
+            "lc",
+            "prior_from_cooccurrences_101_31_no_osm_no_buildings",
+        ]
+        self.original_patch_size = int(patch_size * 4.0)
+        if patch_size == 64: self.original_patch_size = int(patch_size * 6.0) 
+
+
+
+
+
+
+
+
+
+            
+            
+
+class ChesapeakeCVPRPriorDataModule(ChesapeakeCVPRDataModule):
+    """ 
+        
 
 
 class ChesapeakeCVPRPriorDataModule(ChesapeakeCVPRDataModule):
@@ -178,24 +245,3 @@ class ChesapeakeCVPRPriorDataModule(ChesapeakeCVPRDataModule):
 
 
 
-
-
-
-
-
-
-class NAIPImage(RasterDataset):
-    filename_glob = "hayman_naip.tif"       # your NAIP filename
-    is_image = True
-
-class PriorMask(RasterDataset):
-    filename_glob = "hayman_prior_from_cooccurrences_101_31_no_osm_no_buildings.tif"
-    is_image = False                        # returned as sample["mask"]
-
-image_ds = NAIPImage(paths="/path/to/folder")   # older versions call this argument `root`
-prior_ds = PriorMask(paths="/path/to/folder")
-dataset = image_ds & prior_ds                   # IntersectionDataset
-
-sampler = RandomGeoSampler(dataset, size=256, length=2000)   # 2000 patches per epoch
-loader = DataLoader(dataset, batch_size=64, sampler=sampler,
-                    num_workers=4, collate_fn=stack_samples)
