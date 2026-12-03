@@ -1,0 +1,46 @@
+config_file: null  # lets the user pass a config filename to load other arguments from
+
+program:  # how train.py behaves
+  seed: 1337
+  output_dir: output
+  data_dir: data
+  log_dir: logs
+  overwrite: False
+  logger: wandb              # wandb | tensorboard | none
+  wandb_project: implicit-posterior
+  wandb_offline: False       # True: log locally, upload later with `wandb sync`
+  wandb_watch_freq: 100      # steps between weight / gradient histograms
+  early_stopping_patience: 20  # only used with a val split; 0 turns it off
+
+experiment:  # arguments specific to the experiment we are running
+  name: ???  # name given to this run
+  task: ???  # which task to use, e.g. "naip_lcmap_learn_on_prior"
+  module:  # passed as kwargs to the LightningModule of the task
+    learning_rate: 1.0e-3
+  datamodule:  # passed as kwargs to the LightningDataModule of the task
+    root_dir: ${program.data_dir}
+    seed: ${program.seed}
+    batch_size: 32
+    num_workers: 4
+
+# Arguments for lightning.pytorch.Trainer. The old defaults listed ~50 keys; many were
+# renamed or removed in Lightning 2, so this keeps only the ones in use.
+trainer:
+  accelerator: auto
+  devices: 1
+  precision: "32-true"
+  max_epochs: 100
+  min_epochs: null
+  log_every_n_steps: 10
+  check_val_every_n_epoch: 1
+  num_sanity_val_steps: 2
+  gradient_clip_val: null
+  accumulate_grad_batches: 1
+  benchmark: True
+  deterministic: False
+  fast_dev_run: False
+  limit_train_batches: 1.0
+  limit_val_batches: 1.0
+  limit_test_batches: 1.0
+  enable_progress_bar: True
+  enable_model_summary: True

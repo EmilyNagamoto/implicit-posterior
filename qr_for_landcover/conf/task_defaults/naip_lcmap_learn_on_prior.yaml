@@ -1,0 +1,30 @@
+# Pilot: one NAIP + prior pair, train only (no val / test).
+# Assumes prior band i is LCMAP code i+1 (Developed ... Barren; NoData dropped).
+program:
+  data_dir: /home/jovyan/data-store/data/iplant/home/emilynagamoto/NAIP_LCMAP
+  output_dir: /home/jovyan/data-store/implicit-posterior/output
+  log_dir: /home/jovyan/data-store/implicit-posterior/logs
+  overwrite: True   # re-running the same experiment name replaces the checkpoints
+
+experiment:
+  task: "naip_lcmap_learn_on_prior"
+  name: "pilot_one_pair_mse"
+  module:
+    loss: mse
+    class_names: [Developed, Cropland, Grass/Shrub, Tree Cover, Water, Wetland, Ice/Snow, Barren]
+    class_colors: [[255, 50, 50], [190, 140, 90], [230, 240, 210], [28, 99, 48],
+                   [0, 112, 255], [179, 217, 255], [255, 255, 255], [179, 174, 163]]
+  datamodule:
+    pairs:
+      pilot_tile:
+        naip: rough_ca_m_3611809_ne_11_060_20180907_20190209_image_top_left.tif
+        prior: rough_prior_from_cooccurrences_101_31_no_osm_no_buildings_top_left.tif
+    train_splits: [pilot_tile]
+    val_splits: []
+    test_splits: []
+    patches_per_tile: 2000   # one epoch; the prior window is about 30M pixels
+
+trainer:
+  accelerator: gpu
+  devices: 1
+  max_epochs: 100

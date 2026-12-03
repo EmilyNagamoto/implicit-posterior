@@ -1,12 +1,12 @@
 import numpy as np
 import pandas as pd
 import rasterio
+from rasterio.windows import Window
 import sys
 import os
 from importlib import reload
 import time
 import rasterio
-from rasterio.windows import Window
 import torch as T
 from torchvision.transforms import GaussianBlur
 
@@ -14,39 +14,28 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(here, "..", "scripts"))
 import landcover_definitions as lc
 
-cyverse = True
+sys.path.append('../scripts')
+import util
+from general_prior_calculation import calculate_prior_preblurred
 
+cyverse = True
 if cyverse:
     use_gpu = True
     pairs_path = '/data-store/iplant/home/emilynagamoto/NAIP_LCMAP/'
 else: 
     use_gpu = False
     pairs_path = 'C:/Users/emna9376/OneDrive - UCB-O365/CIRES_IRP/naip_lcmap_pairs/'
-    
+
 if use_gpu:
     device = T.device('cuda:0' if T.cuda.is_available() else 'cpu')
 else:
     device = T.device('cpu')
-    
-sys.path.append('../scripts')
-import util
-from general_prior_calculation import calculate_prior_preblurred
 
-# CC_data_dir = os.environ.get(
-#     "CC_DATA_DIR",
-#     os.path.join(here, "..", "..", "..", "torchgeo_data",
-#                  "cvpr_chesapeake_landcover", "cvpr_chesapeake_landcover"))
-# cooc_data_dir = os.path.join(here, "cooccurrence_matrices", "chesapeake")
+# -------------------------------------------------------------------
+# path to files / config
+# -------------------------------------------------------------------
 
-# def unique_tile_ids_from_dir(data_dir_this):
-#     """Get tile ids from a provided data dir."""
-#     return np.unique([x[2:17] for x in os.listdir(data_dir_this)])
-
-# def condense_cc7_to_cc5_cooccurrance(cooc_matrix_in):
-#     """Combine Impervious classes."""
-#     cooc = cooc_matrix_in.copy()
-#     cooc[4] = cooc[4:].sum(axis=0)
-#     return cooc[:5]
+## COME BACK: I think this belongs in the landcover_definitions file!
 # Copied from https://www.usgs.gov/special-topics/lcmap/lcmap-class-legend-and-description
 LCMAP_CLASS_DEFINITIONS = {
     0: ("No Data", "No data value"),
@@ -73,26 +62,106 @@ LCMAP_CLASS_COLORS = {
     8: (179, 174, 163, 255),   # Barren
 }
 
-lcmap_codes = [1, 2, 3, 4, 5, 6, 7, 8]
-lcmap_names = ["Developed", "Cropland", "Grass/Shrub", "Tree Cover",
+# -----------------------------------------------------------------------
+# hand-coded target distribution (for now)
+# -----------------------------------------------------------------------
+lcmap_codes = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+lcmap_names = ["NoData", "Developed", "Cropland", "Grass/Shrub", "Tree Cover",
                "Water", "Wetland", "Ice/Snow", "Barren"]
 
-targets = ["Developed", "Cropland", "Grass/Shrub", "Tree Cover",
+targets = ["NoData", "Developed", "Cropland", "Grass/Shrub", "Tree Cover",
                "Water", "Wetland", "Ice/Snow", "Barren"]  
 
 # rows = targets, cols = LCMAP classes
 ## first pass just use basic for the same classes where it is 90% the same class but then some fuzziness for the 10%
 recipes = {
-    #                 develop  crop  grass  tree  water  wetland  ice  barren
-    "Developed":      [0.90,  0.05,  0.00,  0.00,  0.00,  0.00,  0.00,  0.05],
-    "Cropland":       [0.00,  0.90,  0.05,  0.05,  0.00,  0.00,  0.00,  0.00],
-    "Grass/Shrub":    [0.00,  0.05,  0.90,  0.05,  0.00,  0.00,  0.00,  0.00],
-    "Tree Cover":     [0.00,  0.05,  0.50,  0.90,  0.00,  0.00,  0.00,  0.00],
-    "Water":          [0.00,  0.00,  0.00,  0.00,  0.90,  0.05,  0.00,  0.05],
-    "Wetland":        [0.00,  0.00,  0.05,  0.00,  0.05,  0.90,  0.00,  0.00],
-    "Ice/Snow":       [0.00,  0.05,  0.00,  0.00,  0.00,  0.00,  0.90,  0.05],
-    "Barren":         [0.00,  0.05,  0.05,  0.00,  0.00,  0.00,  0.00,  0.90],
+    #                 nodata develop  crop  grass  tree  water  wetland  ice  barren
+    "NoData":         [0.99,  0.01,  0.00,  0.00,  0.00,  0.00,  0.00,  0.00,  0.00],
+    "Developed":      [0.00,  0.90,  0.05,  0.00,  0.00,  0.00,  0.00,  0.00,  0.05],
+    "Cropland":       [0.00,  0.00,  0.90,  0.05,  0.05,  0.00,  0.00,  0.00,  0.00],
+    "Grass/Shrub":    [0.00, 0.00,  0.05,  0.90,  0.05,  0.00,  0.00,  0.00,  0.00],
+    "Tree Cover":     [0.00, 0.00,  0.05,  0.05,  0.90,  0.00,  0.00,  0.00,  0.00],
+    "Water":          [0.00, 0.00,  0.00,  0.00,  0.00,  0.90,  0.05,  0.00,  0.05],
+    "Wetland":        [0.00, 0.00,  0.00,  0.05,  0.00,  0.05,  0.90,  0.00,  0.00],
+    "Ice/Snow":       [0.00, 0.00,  0.05,  0.00,  0.00,  0.00,  0.00,  0.90,  0.05],
+    "Barren":         [0.00, 0.00,  0.05,  0.05,  0.00,  0.00,  0.00,  0.00,  0.90],
 }
+
+# helper function to split tile into 4 quadrants
+
+def split_tif_into_quadrants(input_tif, output_dir):
+    """
+    Split a GeoTIFF into four quadrants, preserving spatial metadata.
+
+    Parameters
+    ----------
+    input_tif : str
+        Path to the original GeoTIFF.
+    output_dir : str
+        Directory where the four quadrant TIFFs will be saved.
+
+    Returns
+    -------
+    dict
+        Dictionary containing the paths to the four output quadrants.
+    """
+
+    os.makedirs(output_dir, exist_ok=True)
+
+    quadrants = {}
+
+    with rasterio.open(input_tif) as src:
+
+        # Get raster dimensions
+        height = src.height
+        width = src.width
+
+        # Calculate quadrant dimensions
+        half_height = height // 2
+        half_width = width // 2
+
+        # Define quadrant windows
+        windows = {
+            "top_left": Window(0, 0, half_width, half_height),
+            "top_right": Window(half_width, 0, width - half_width, half_height),
+            "bottom_left": Window(0, half_height, half_width, height - half_height),
+            "bottom_right": Window(half_width, half_height,
+                                  width - half_width, height - half_height)
+        }
+
+        # Copy original metadata
+        profile = src.profile.copy()
+
+        # Save each quadrant
+        for label, window in windows.items():
+
+            # Read quadrant data
+            data = src.read(window=window)
+
+            # Update transform and dimensions
+            quadrant_profile = profile.copy()
+            quadrant_profile.update({
+                "height": int(window.height),
+                "width": int(window.width),
+                "transform": src.window_transform(window)
+            })
+
+            # Output filename
+            output_path = os.path.join(
+                output_dir,
+                f"{os.path.splitext(os.path.basename(input_tif))[0]}_{label}.tif"
+            )
+
+            # Write quadrant
+            with rasterio.open(output_path, "w", **quadrant_profile) as dst:
+                dst.write(data)
+
+            quadrants[label] = output_path
+
+    return quadrants
+
+
+# helper functions - adjusted from make_priors_chesapeake.py
 
 def create_map_raw_lc_to_idx(class_definitions):
     LC_TO_IDX = np.zeros(np.array(list(class_definitions.keys())).max() + 1, dtype=np.uint8)
@@ -118,12 +187,33 @@ def compile_and_save_one_hot_lcmap_cc(lcmap_fp, remap_to_idx=True):
     prof_out = rasterio.open(lcmap_fp).profile.copy()
     prof_out['count'] = num_classes
     
-    lcmap_fp_out = lcmap_fp.replace('lcmap.', 'lcmap_onehot.')
+    lcmap_fp_out = lcmap_fp.replace('lcmap_', 'lcmap_onehot_')
+    print(lcmap_fp_out)
     
     with rasterio.open(lcmap_fp_out, 'w', **prof_out) as f:
         f.write(lcmap_onehot)
 
-        
+
+# def compile_and_save_one_blurred_hot_lcmap_cc(lcmap_onehot_fp,
+#                                           blur_kernel_size=101,
+#                                           blur_sigma=51,
+#                                           device=T.device('cuda:0')):
+    
+#     lcmap_onehot = rasterio.open(lcmap_onehot_fp).read()    
+#     lcmap_onehot = T.tensor(lcmap_onehot, device=device).float()
+    
+#     # guassian blur
+#     blur = GaussianBlur(blur_kernel_size, blur_sigma)
+#     lcmap_onehot_blurred = blur(lcmap_onehot).cpu().numpy()
+    
+
+#     prof_out = rasterio.open(lcmap_onehot_fp).profile.copy()
+    
+#     lcmap_fp_out = lcmap_onehot_fp.replace('lcmap_onehot', 
+#                                          f'lcmap_onehot_blurred_kernelsize_{blur_kernel_size}_sigma_{blur_sigma}')
+#     with rasterio.open(lcmap_fp_out, 'w', **prof_out) as f:
+#         f.write((lcmap_onehot_blurred * 255.).astype(np.uint8))
+
 
 def compile_and_save_one_blurred_hot_lcmap_cc(lcmap_onehot_fp,
                                               blur_kernel_size=101,
@@ -149,12 +239,13 @@ def compile_and_save_one_blurred_hot_lcmap_cc(lcmap_onehot_fp,
         'lcmap_onehot',
         f'lcmap_onehot_blurred_kernelsize_{blur_kernel_size}_sigma_{blur_sigma}')
     prof_out.update(dtype='uint8')
+    print(lcmap_fp_out)
     with rasterio.open(lcmap_fp_out, 'w', **prof_out) as f:
         f.write((out).astype(np.uint8))
 
-        
+
 def make_and_save_priors_cc(tiles, 
-                            dir_this,
+                            dir_this, label, #wind_w, wind_h,
                             version, 
                             cooc_matrix,
                             plot_mapping_matrix=False):
@@ -197,10 +288,10 @@ def make_and_save_priors_cc(tiles,
         if spatial_smooth:
             # note this assumes that you've made this blurred input already.
             lcmap_fp = f'{dir_this}/{tile_id}_lcmap_onehot_blurred_kernelsize_' + \
-                            f'{lcmap_blur_kernelsize}_sigma_{lcmap_blur_sigma}.tif'
+                            f'{lcmap_blur_kernelsize}_sigma_{lcmap_blur_sigma}_{label}.tif'
             
         else:
-            lcmap_fp = f'{dir_this}/{tile_id}_lcmap_onehot.tif'
+            lcmap_fp = f'{dir_this}/{tile_id}_lcmap_onehot_{label}.tif'
         print(lcmap_fp)
         
         #by default these will get ignored
@@ -227,15 +318,16 @@ def make_and_save_priors_cc(tiles,
         if not ignore_buildings:
             buildings = util.bag_from_numpy(buildings.astype('float'),radius=buildings_bag_radius)
 
-        win = Window(col_off=0, row_off=0, width=2000, height=2000)
-        sl = win.toslices()
+        
+        #win = Window(col_off=0, row_off=0, width=wind_w, height=wind_h)
+        #sl = win.toslices()
         
         with rasterio.open(lcmap_fp) as lcmap_preblurred:
-            blurred = lcmap_preblurred.read(window=win)
+            blurred = lcmap_preblurred.read()#window=win)
             prof_out = lcmap_preblurred.profile.copy()
-            prof_out.update(height=int(win.height), width=int(win.width),
-                    transform=lcmap_preblurred.window_transform(win))
-            shape = (int(win.height),int(win.width))
+           # prof_out.update(height=int(win.height), width=int(win.width),
+           #         transformcmap_preblurred.window_transform(win))
+            shape = (prof_out["height"], prof_out["width"])
             
             if ignore_buildings:
                 print('ignoring buildings')
@@ -251,7 +343,17 @@ def make_and_save_priors_cc(tiles,
                                               cooc_matrix, road_idx=road_idx_cc,
                                               building_idx=building_idx_cc,
                                               water_idx=water_idx_cc)
-            # using the same script from previous - general_prior_calculation.py
+        
+            # if ignore_buildings:
+            #     print('ignoring buildings')
+            #     buildings = np.zeros(lcmap_preblurred.shape[1:])
+            
+            # if ignore_osm:
+            #     print('ignoring roads, and water')
+            #     roads = np.zeros(buildings.shape)
+            #     water = np.zeros(buildings.shape)
+                
+            # # using the same script from previous - general_prior_calculation.py
             # prof_out = lcmap_preblurred.profile.copy()
             # prior_this_5 = calculate_prior_preblurred(lcmap_preblurred.read(),
             #                                     roads,
@@ -267,35 +369,84 @@ def make_and_save_priors_cc(tiles,
         
         # write this prior
         prof_out['count'] = prior_this.shape[0]
-        with rasterio.open(f'{dir_this}/{tile_id}_prior_{version}.tif', 'w', **prof_out) as f:
+        with rasterio.open(f'{dir_this}/{tile_id}_prior_{version}_{label}.tif', 'w', **prof_out) as f:
             f.write((prior_this*255.).astype(np.uint8))
 
         t2 = time.time()
         print(t2-t1, ' seconds')
 
 
-
+def vis_lc(r, lc_type, renorm=True, reindexed=True):
+    colors = get_colors(lc_type)
     
-     
+    sparse = r.shape[0] != len(colors)
+    colors_cycle  = range(0, len(colors))
+   #    colors_cycle  = range(len(colors))
+    if sparse:
+        z = np.zeros((3,) + r.shape)
+        s = r
+        for c in colors_cycle:
+            for ch in range(3):
+                z[ch] += colors[c][ch] * (s == c).astype(float)
+        
+    else:
+        z = np.zeros((3,) + r.shape[1:])
+        if renorm: s = r / r.sum(0)
+        else: s = r
+        for c in colors_cycle:
+            for ch in range(3):
+                z[ch] += colors[c][ch] * s[c] 
+    return z
+
+
 if __name__ == "__main__":
     M = pd.DataFrame(recipes, index=targets)[lcmap_names]   
-    M.columns = lcmap_codes 
+    M.columns = lcmap_codes   
+    # load hand coded matrix
     cooc_matrix_file1 = M.to_numpy()
+    # when file is saved: 
+    #cooc_matrix_file1 = np.load('lcmap_to_targets.npy') # to be changed to be more modular when needed
+
+    ## COME BACK: will need to set this up to be more modular
+    file1_firename = 'rough'
+    lcmap_file1 = pairs_path +  'rough_lcmap.tif'
+    naip_file1 = pairs_path + 'rough_ca_m_3611809_ne_11_060_20180907_20190209_image.tif'
     
-    ########## STEP 1
-    lcmap_naip_dict = {'hayman':'hayman_co_m_3910554_se_13_060_20190913_20191121'}
+    # 0. split BOTH LCMAP and NAIP into 4 quadrants!
+    lcmap_fp = f'{pairs_path}{file1_firename}_lcmap.tif'
+    quadrant_files = split_tif_into_quadrants(lcmap_fp, pairs_path)
+    #naip_files = split_tif_into_quadrants(naip_file1, pairs_path)
 
-    # load one pair
-    file1_firename = 'hayman'
-    #lcmap_file1 = pairs_path +  'hayman_lcmap.tif'
-    #naip_file1 = pairs_path + 'hayman_co_m_3910554_se_13_060_20190913_20191121_image.tif'
-    #lcmap_fp = f'{pairs_path}{file1_firename}_lcmap.tif'
+    # now everything is done for all 4 quadrats:
+    for label, tif_path in quadrant_files.items():
+        print(f"Processing {label}...")
 
-    tiles = [file1_firename]
+        # 1. save the onehot LCMAP and blurred onehot_LCMAP
+        # save onehot lcmap
+        #compile_and_save_one_hot_lcmap_cc(tif_path) 
 
-    make_and_save_priors_cc(tiles,  
-                        pairs_path, 
+        # rename file
+        lcmap_fp_onehot = tif_path.replace('lcmap_','lcmap_onehot_')
+        print (lcmap_fp_onehot)
+        # save blurred lcmap
+        # compile_and_save_one_blurred_hot_lcmap_cc(lcmap_fp_onehot,
+        #                                  blur_kernel_size=101,
+        #                                  blur_sigma=31,
+        #                                  device=device) 
+
+        # 2. make the priors
+        # where to find this data
+        tiles = [file1_firename]
+        #wind_w = 10030  # full cols (for now, I need to come back and edit the function to NOT take a window)
+        #wind_h = 12250  # full rows (for now, I need to come back and edit the function to NOT take a window)
+        make_and_save_priors_cc(tiles,  
+                        pairs_path, label, #wind_w, wind_h,
                         'from_cooccurrences_101_31_no_osm_no_buildings',  
                         cooc_matrix_file1,
                         plot_mapping_matrix=False)
-        
+
+
+
+
+
+    

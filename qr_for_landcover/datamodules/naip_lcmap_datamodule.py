@@ -44,7 +44,7 @@ import torch.nn.functional as F
 from lightning.pytorch import LightningDataModule
 from torch.utils.data import DataLoader
 from torchgeo.datasets import RasterDataset
-from torchgeo.samplers import GridGeoSampler, RandomGeoSampler
+from torchgeo.samplers import GridGeoSampler, RandomPatchSampler
 
 
 class ImageRaster(RasterDataset):
@@ -190,7 +190,7 @@ class PriorDataModule(LightningDataModule):
     def train_dataloader(self) -> DataLoader[Any]:
         """Random patches; `patches_per_tile` per pair per epoch."""
         length = self.patches_per_tile * len(self.train_splits)
-        sampler = RandomGeoSampler(self.train_dataset, size=self.patch_size, length=length)
+        sampler = RandomPatchSampler(self.train_dataset, size=self.patch_size, length=length)
         return self._loader(self.train_dataset, sampler)
 
     def val_dataloader(self) -> Any:
