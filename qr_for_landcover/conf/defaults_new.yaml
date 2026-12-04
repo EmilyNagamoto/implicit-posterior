@@ -11,6 +11,7 @@ program:  # how train.py behaves
   wandb_offline: False       # True: log locally, upload later with `wandb sync`
   wandb_watch_freq: 100      # steps between weight / gradient histograms
   early_stopping_patience: 20  # only used with a val split; 0 turns it off
+  num_threads: 2   # torch CPU threads; 0 keeps torch's default
 
 experiment:  # arguments specific to the experiment we are running
   name: ???  # name given to this run
@@ -21,7 +22,7 @@ experiment:  # arguments specific to the experiment we are running
     root_dir: ${program.data_dir}
     seed: ${program.seed}
     batch_size: 32
-    num_workers: 4
+    num_workers: 0
 
 # Arguments for lightning.pytorch.Trainer. The old defaults listed ~50 keys; many were
 # renamed or removed in Lightning 2, so this keeps only the ones in use.

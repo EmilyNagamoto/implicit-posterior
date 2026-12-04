@@ -25,6 +25,6 @@ experiment:
     patches_per_tile: 2000   # one epoch; the prior window is about 30M pixels
 
 trainer:
-  accelerator: gpu
+  accelerator: auto
   devices: 1
   max_epochs: 100

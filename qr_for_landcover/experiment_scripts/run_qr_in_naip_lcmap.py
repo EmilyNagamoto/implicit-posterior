@@ -24,6 +24,7 @@ prior_smooth_options = [1e-4]
 
 #train_set, val_set, test_set = ['test', 'test', 'test']
 
+
 def do_work(work, gpu_idx):
     while not work.empty():
         experiment = work.get()
@@ -75,7 +76,7 @@ def main():
             f"program.output_dir={output_dir}",
             f"program.log_dir=../logs/naip_lcmap_top_left",
             "trainer.max_epochs=200",
-            "trainer.gpus=[GPU]"
+            f"trainer.accelerator=[GPU]"
         ]
         #command = command.strip()
 
@@ -93,6 +94,10 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+
 
 
     

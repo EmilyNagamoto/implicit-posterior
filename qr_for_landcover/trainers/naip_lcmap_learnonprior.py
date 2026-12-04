@@ -106,6 +106,7 @@ class PriorSegmentationTask(LightningModule):
         class_colors: list[list[int]] | None = None,
         vis_every_n_epochs: int = 5,
         n_val_vis_batches: int = 2,
+        figure_dir: str | None = None,
         **kwargs: Any,
     ) -> None:
         """Initialize the module.
@@ -207,6 +208,9 @@ class PriorSegmentationTask(LightningModule):
         with torch.no_grad():
             r = F.normalize(class_normalize(q) * prior, p=1, dim=1)
             q_hard, r_hard, p_hard = q.argmax(1), r.argmax(1), prior.argmax(1)
+            ## baseline for the agreement metrics: always predicting the prior's top class scores this:
+            top_frac = p_hard.flatten().bincount(minlength=n).max().float() / p_hard.numel()
+            self.log(f"{stage}_prior_top_class_frac", top_frac, on_step=False, on_epoch=True, batch_size=bs)
             for which, hard in (("q", q_hard), ("r", r_hard)):
                 agree = (hard == p_hard).float().mean()
                 self.log(f"{stage}_agree_{which}_prior", agree, on_step=False, on_epoch=True, batch_size=bs)
@@ -232,6 +236,10 @@ class PriorSegmentationTask(LightningModule):
             for i, name in enumerate(self.class_names):
                 key = "qbar/" + name.replace("/", "_").replace(" ", "_")
                 self.log(key, qbar[i], on_step=True, on_epoch=False, batch_size=bs)
+            pbar = prior.mean(dim=(0, 2, 3))
+            for i, name in enumerate(self.class_names):
+                key = "pbar/" + name.replace("/", "_").replace(" ", "_")
+                self.log(key, pbar[i], on_step=True, on_epoch=False, batch_size=bs)
         if batch_idx == 0 and self.current_epoch % self.hparams.vis_every_n_epochs == 0:
             self._vis_cache = self._pack(batch, q, r, prior)
         return loss
@@ -289,6 +297,10 @@ class PriorSegmentationTask(LightningModule):
     def _log_figure(self, tag: str, fig: plt.Figure) -> None:
         exp = getattr(self.logger, "experiment", None)
         try:
+            if self.hparams.figure_dir:
+                os.makedirs(self.hparams.figure_dir, exist_ok=True)
+                name = f"{tag.replace('/', '_')}_epoch{self.current_epoch:03d}.png"
+                fig.savefig(os.path.join(self.hparams.figure_dir, name), dpi=100, bbox_inches="tight")
             if exp is not None and hasattr(exp, "add_figure"):  # TensorBoard
                 exp.add_figure(tag, fig, global_step=self.global_step)
             elif exp is not None and type(exp).__module__.startswith("wandb"):  # Weights & Biases

@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, Tuple, Type, cast
-
+import torch
 import lightning.pytorch as pl
 from lightning.pytorch import loggers as pl_loggers
 from lightning.pytorch.callbacks import EarlyStopping, LearningRateMonitor, ModelCheckpoint
@@ -83,6 +83,9 @@ def make_logger(conf: DictConfig, experiment_name: str) -> Any:
         )
     if kind == "tensorboard":
         return pl_loggers.TensorBoardLogger(conf.program.log_dir, name=experiment_name)
+
+    if kind == "csv":
+        return pl_loggers.CSVLogger(conf.program.log_dir, name=experiment_name)
     raise ValueError(f"program.logger={kind} must be wandb, tensorboard or none")
 
 
@@ -136,6 +139,7 @@ def main(conf: DictConfig) -> None:
     if n_classes != datamodule.n_classes:
         raise ValueError(f"module n_classes={n_classes} but the prior has {datamodule.n_classes} bands")
     task_args["monitor"] = monitor
+    task_args["figure_dir"] = os.path.join(experiment_dir, "figures")
     task = task_class(**task_args)
 
     ######################################
@@ -183,5 +187,8 @@ if __name__ == "__main__":
     os.environ.update(_rasterio_best_practices)
 
     conf = set_up_omegaconf()
+    if conf.program.num_threads:
+        torch.set_num_threads(conf.program.num_threads)
+    print(f"torch threads: {torch.get_num_threads()}")
     pl.seed_everything(conf.program.seed, workers=True)
     main(conf)
