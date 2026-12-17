@@ -1,7 +1,7 @@
 trainer:
   accelerator: auto  # single GPU training
   min_epochs: 20
-  max_epochs: 200
+  max_epochs: 20
   benchmark: True
 
 program:
@@ -17,13 +17,13 @@ experiment:
   name: "eldorado_full_prior_qr"
   module:
     segmentation_model: "fcn"
-    #activation_layer: "logsoftmax" 
-    #optimizer: "adamw"
-    learning_rate: 1e-3
+    activation_layer: "logsoftmax" 
+    optimizer: "adamw"
+    learning_rate: 1e-4
     output_smooth: 1e-4
     learning_rate_schedule_patience: 4
     num_filters: 256
-    loss: mse
+    loss: qr_forward
     class_names: [Developed, Cropland, Grass/Shrub, Tree Cover, Water, Wetland, Ice/Snow, Barren]
     class_colors: [[255, 50, 50], [190, 140, 90], [230, 240, 210], [28, 99, 48],
                    [0, 112, 255], [179, 217, 255], [255, 255, 255], [179, 174, 163]]
@@ -35,4 +35,7 @@ experiment:
     train_splits: [pilot_tile]
     val_splits: []
     test_splits: []
-    patches_per_tile: 2000   # one epoch; the prior window is about 30M pixels
+    batch_size: 32
+    patch_size: 128
+    patches_per_tile: 400
+    prior_smoothing_constant: 0.0001

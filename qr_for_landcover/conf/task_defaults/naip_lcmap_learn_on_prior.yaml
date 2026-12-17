@@ -2,8 +2,8 @@
 # Assumes prior band i is LCMAP code i+1 (Developed ... Barren; NoData dropped).
 program:
   data_dir: /home/jovyan/data-store/data/iplant/home/emilynagamoto/NAIP_LCMAP
-  output_dir: /home/jovyan/data-store/implicit-posterior/output
-  log_dir: /home/jovyan/data-store/implicit-posterior/logs
+  # output_dir: /home/jovyan/data-store/implicit-posterior/output << updated, assigned in higher conf
+  # log_dir: /home/jovyan/data-store/implicit-posterior/logs << updated, assigned in higher conf
   overwrite: True   # re-running the same experiment name replaces the checkpoints
 
 experiment:

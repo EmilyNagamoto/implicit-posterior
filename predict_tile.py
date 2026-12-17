@@ -1,7 +1,7 @@
 """Run a trained model over a whole NAIP raster and write georeferenced outputs.
 
     python predict_tile.py --ckpt <.../last.ckpt> --naip <naip.tif> [--prior <prior.tif>] \
-        --out-dir /tmp/ip_out [--copy-to <persistent folder>]
+        [--out-dir <local folder>] [--copy-to <persistent folder>]
 
 Writes (all on the NAIP's grid and CRS):
   q_probs.tif     per-class probabilities of the model q, float32, one band per class
@@ -11,7 +11,8 @@ Writes (all on the NAIP's grid and CRS):
   quicklook.png   downsampled NAIP | q | r side by side
 
 Windows are processed a batch at a time, so memory stays small however big the tile is.
-Write to local disk (/tmp) and copy to the data store at the end (--copy-to).
+Works on local disk (/tmp) and, at the end, copies everything to <archive>/predictions/<run name>
+(the archive is found from the checkpoint path; override with --copy-to).
 """
 
 import argparse
@@ -49,7 +50,6 @@ ap.add_argument("--task-class", default="PriorSegmentationTask")
 ap.add_argument("--threads", type=int, default=2)
 args = ap.parse_args()
 
-
 ckpt_dir = os.path.dirname(os.path.abspath(args.ckpt))
 parts = ckpt_dir.split(os.sep)
 if len(parts) >= 4 and parts[-1] == "output" and parts[-3] == "runs":  # <archive>/runs/<name>/output
@@ -60,7 +60,7 @@ out_dir = args.out_dir or os.path.join("/tmp/ip_out", run_name)
 copy_to = args.copy_to or os.path.join(archive, "predictions", run_name)
 
 torch.set_num_threads(args.threads)
-os.makedirs(args.out_dir, exist_ok=True)
+os.makedirs(out_dir, exist_ok=True)
 
 sys.path.insert(0, args.trainers_dir)
 Task = getattr(importlib.import_module(args.task_module), args.task_class)
@@ -79,7 +79,7 @@ naip = rasterio.open(args.naip)
 H, W = naip.height, naip.width
 base = dict(driver="GTiff", height=H, width=W, crs=naip.crs, transform=naip.transform,
             tiled=True, blockxsize=256, blockysize=256, compress="deflate", BIGTIFF="IF_SAFER")
-paths = {k: os.path.join(args.out_dir, k + ".tif") for k in ("q_probs", "q_class", "r_probs", "r_class")}
+paths = {k: os.path.join(out_dir, k + ".tif") for k in ("q_probs", "q_class", "r_probs", "r_class")}
 
 # ---- pass 1: q for every window --------------------------------------------------------
 totals = np.zeros(n, dtype=np.float64)  # per-class sum of q over valid pixels, for z
@@ -150,13 +150,13 @@ for ax, (title, img) in zip(np.atleast_1d(axs), panels):
 fig.legend(handles=[Patch(facecolor=task.palette[i], edgecolor="gray", label=nm) for i, nm in enumerate(task.class_names)],
            loc="lower center", ncol=min(n, 8), frameon=False)
 fig.subplots_adjust(bottom=0.08)
-fig.savefig(os.path.join(args.out_dir, "quicklook.png"), dpi=110, bbox_inches="tight")
+fig.savefig(os.path.join(out_dir, "quicklook.png"), dpi=110, bbox_inches="tight")
 print("quicklook.png written")
 
-if args.copy_to:
-    os.makedirs(args.copy_to, exist_ok=True)
+if copy_to:
+    os.makedirs(copy_to, exist_ok=True)
     for name in [*(os.path.basename(p) for p in paths.values()), "quicklook.png"]:
-        src_path = os.path.join(args.out_dir, name)
+        src_path = os.path.join(out_dir, name)
         if os.path.exists(src_path):
-            shutil.copy2(src_path, args.copy_to)
-    print("copied to", args.copy_to)
+            shutil.copy2(src_path, copy_to)
+    print("copied to", copy_to)
