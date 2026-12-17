@@ -1,0 +1,38 @@
+trainer:
+  accelerator: auto  # single GPU training
+  min_epochs: 20
+  max_epochs: 200
+  benchmark: True
+
+program:
+  data_dir: '/home/jovyan/data-store/data/iplant/home/emilynagamoto/NAIP_LCMAP'
+  ## what the default is
+  # archive_dir: /data-store/iplant/home/emilynagamoto/CIRES_IRP  # EVERY run is kept here; the only path to change
+  # output_dir: ${program.archive_dir}/runs  # a run lives in runs/<experiment name>/{output,logs}
+  overwrite: True   # re-running the same experiment name replaces the checkpoints
+
+
+experiment:
+  task: "naip_lcmap_learn_on_prior"
+  name: "eldorado_full_prior_qr"
+  module:
+    segmentation_model: "fcn"
+    #activation_layer: "logsoftmax" 
+    #optimizer: "adamw"
+    learning_rate: 1e-3
+    output_smooth: 1e-4
+    learning_rate_schedule_patience: 4
+    num_filters: 256
+    loss: mse
+    class_names: [Developed, Cropland, Grass/Shrub, Tree Cover, Water, Wetland, Ice/Snow, Barren]
+    class_colors: [[255, 50, 50], [190, 140, 90], [230, 240, 210], [28, 99, 48],
+                   [0, 112, 255], [179, 217, 255], [255, 255, 255], [179, 174, 163]]
+  datamodule:
+    pairs:
+      pilot_tile:
+        naip: eldorado_co_m_3910506_nw_13_1_20110730_20111004_image.tif
+        prior: eldorado_prior_from_cooccurrences_101_31_no_osm_no_buildings.tif
+    train_splits: [pilot_tile]
+    val_splits: []
+    test_splits: []
+    patches_per_tile: 2000   # one epoch; the prior window is about 30M pixels

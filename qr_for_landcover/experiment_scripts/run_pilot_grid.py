@@ -22,8 +22,9 @@ TRAIN = HERE / "train_new.py"
 CONFIG = HERE.parent / "conf" / "naip_lcmap_learnonprior.yaml"
 
 DATA_DIR = "/tmp/ip_data"
-OUTPUT_DIR = Path("/home/jovyan/data-store/implicit-posterior/output/grid")
-LOG_DIR = "/home/jovyan/data-store/implicit-posterior/logs/grid"
+# Runs are saved where the config says (program.archive_dir -> program.output_dir): one place to change
+_cfg = OmegaConf.merge(OmegaConf.load(HERE.parent / "conf" / "defaults.yaml"), OmegaConf.load(CONFIG))
+RUNS_DIR = Path(_cfg.program.output_dir)
 LOGGER = "csv"  # csv | wandb | tensorboard | none
 GPU = 0
 MAX_EPOCHS = 20

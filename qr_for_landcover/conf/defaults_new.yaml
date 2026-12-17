@@ -1,12 +1,12 @@
 config_file: null  # lets the user pass a config filename to load other arguments from
 
-program:  # how train.py behaves
+program:  # how train_new.py behaves
   seed: 1337
-  output_dir: output
+  archive_dir: /data-store/iplant/home/emilynagamoto/CIRES_IRP  # EVERY run is kept here; the only path to change
+  output_dir: ${program.archive_dir}/runs  # a run lives in runs/<experiment name>/{output,logs}
   data_dir: data
-  log_dir: logs
   overwrite: False
-  logger: wandb              # wandb | tensorboard | none
+  logger: csv              # wandb | tensorboard | none
   wandb_project: implicit-posterior
   wandb_offline: False       # True: log locally, upload later with `wandb sync`
   wandb_watch_freq: 100      # steps between weight / gradient histograms

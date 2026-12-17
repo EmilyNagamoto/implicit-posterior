@@ -68,24 +68,24 @@ def set_up_omegaconf() -> DictConfig:
     return cast(DictConfig, OmegaConf.merge(task_conf, conf))
 
 
-def make_logger(conf: DictConfig, experiment_name: str) -> Any:
+def make_logger(conf: DictConfig, experiment_name: str, log_dir: str) -> Any:
     """Build the logger named by ``program.logger`` (wandb | tensorboard | none)."""
     kind = conf.program.logger
     if kind == "none":
         return False
-    os.makedirs(conf.program.log_dir, exist_ok=True)
+    os.makedirs(log_dir, exist_ok=True)
     if kind == "wandb":
         return pl_loggers.WandbLogger(
             project=conf.program.wandb_project,
-            name=experiment_name,
-            save_dir=conf.program.log_dir,
+            name="",
+            save_dir=log_dir,
             offline=conf.program.wandb_offline,
         )
     if kind == "tensorboard":
-        return pl_loggers.TensorBoardLogger(conf.program.log_dir, name=experiment_name)
+        return pl_loggers.TensorBoardLogger(log_dir, name="")
 
     if kind == "csv":
-        return pl_loggers.CSVLogger(conf.program.log_dir, name=experiment_name)
+        return pl_loggers.CSVLogger(log_dir, name="")
     raise ValueError(f"program.logger={kind} must be wandb, tensorboard or none")
 
 
@@ -100,8 +100,13 @@ def main(conf: DictConfig) -> None:
         raise NotADirectoryError("`program.output_dir` must be a directory")
     os.makedirs(conf.program.output_dir, exist_ok=True)
 
-    experiment_dir = os.path.join(conf.program.output_dir, experiment_name)
+    if conf.program.get("log_dir") is not None:
+        print("NOTE: program.log_dir is ignored; logs go to <output_dir>/<name>/logs")
+    run_dir = os.path.join(conf.program.output_dir, experiment_name)
+    experiment_dir = os.path.join(run_dir, "output")  # checkpoints, config, figures
+    log_dir = os.path.join(run_dir, "logs")  # metrics.csv / W&B files
     os.makedirs(experiment_dir, exist_ok=True)
+    print(f"run folder: {run_dir}")
 
     if len(os.listdir(experiment_dir)) > 0:
         if conf.program.overwrite:
@@ -145,7 +150,7 @@ def main(conf: DictConfig) -> None:
     ######################################
     # Setup trainer
     ######################################
-    logger = make_logger(conf, experiment_name)
+    logger = make_logger(conf, experiment_name,log_dir)
     callbacks: list[Any] = [
         ModelCheckpoint(monitor=monitor, dirpath=experiment_dir, save_top_k=1, save_last=True)
     ]

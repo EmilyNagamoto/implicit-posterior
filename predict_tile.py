@@ -36,8 +36,9 @@ ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDe
 ap.add_argument("--ckpt", required=True)
 ap.add_argument("--naip", required=True)
 ap.add_argument("--prior", default=None, help="also compute r = z(q) * prior (same grid as the NAIP)")
-ap.add_argument("--out-dir", default="/tmp/ip_out")
-ap.add_argument("--copy-to", default=None, help="copy the outputs here when done")
+ap.add_argument("--out-dir", default=None, help="local working folder (default /tmp/ip_out/<run name>)")
+ap.add_argument("--copy-to", default=None, help="default: <archive>/predictions/<run name>, found from the checkpoint path")
+ap.add_argument("--archive-dir", default="/data-store/iplant/home/emilynagamoto/CIRES_IRP", help="used only if the checkpoint is not under <archive>/runs/<name>/output")
 ap.add_argument("--window", type=int, default=256, help="model input size; each window yields window-2*pad new pixels")
 ap.add_argument("--batch-size", type=int, default=8)
 ap.add_argument("--image-scale", type=float, default=255.0)
@@ -47,6 +48,16 @@ ap.add_argument("--task-module", default="naip_lcmap_learnonprior")
 ap.add_argument("--task-class", default="PriorSegmentationTask")
 ap.add_argument("--threads", type=int, default=2)
 args = ap.parse_args()
+
+
+ckpt_dir = os.path.dirname(os.path.abspath(args.ckpt))
+parts = ckpt_dir.split(os.sep)
+if len(parts) >= 4 and parts[-1] == "output" and parts[-3] == "runs":  # <archive>/runs/<name>/output
+    run_name, archive = parts[-2], os.sep.join(parts[:-3])
+else:
+    run_name, archive = os.path.basename(ckpt_dir), args.archive_dir
+out_dir = args.out_dir or os.path.join("/tmp/ip_out", run_name)
+copy_to = args.copy_to or os.path.join(archive, "predictions", run_name)
 
 torch.set_num_threads(args.threads)
 os.makedirs(args.out_dir, exist_ok=True)

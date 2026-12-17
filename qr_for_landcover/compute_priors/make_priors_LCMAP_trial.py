@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import rasterio
-from rasterio.windows import Window
+from rasterio.windows import Window, from_bounds
 import sys
 import os
 from importlib import reload
@@ -161,6 +161,64 @@ def split_tif_into_quadrants(input_tif, output_dir):
     return quadrants
 
 
+# helper function to put the 4 quadrants back together
+def stitch_quadrants(reference, out_dir, top_left, top_right, bottom_left, bottom_right):
+    """
+    Put raster quadrants back together into one full-tile GeoTIFF without holding it in memory.
+    The reference raster defines the output grid (size, CRS, transform). Each quadrant is placed
+    by its own georeferencing, so it doesn't matter how the quadrants were cut, only that they sit
+    on the reference's pixel grid. Quadrants are copied in strips of 512 rows, so memory use stays
+    at a few MB. 
+    If quadrants overlap, later ones overwrite earlier ones in the overlap.
+    """
+    with rasterio.open(reference) as ref:
+        H, W, crs, transform = ref.height, ref.width, ref.crs, ref.transform
+    with rasterio.open(top_left) as q0:
+        count, dtype, nodata = q0.count, q0.dtypes[0], q0.nodata
+
+    profile = dict(driver="GTiff", height=H, width=W, count=count, dtype=dtype, crs=crs, transform=transform,
+               nodata=nodata, tiled=True, blockxsize=512, blockysize=512, compress="deflate",
+               interleave="pixel", BIGTIFF="IF_SAFER")
+
+    with rasterio.open(out_dir, "w", **profile) as dst:
+        for path in [top_left, top_right, bottom_left, bottom_right]:
+            with rasterio.open(path) as q:
+                assert q.crs == crs, f"{path}: CRS differs from the reference"
+                assert (q.count, q.dtypes[0]) == (count, dtype), f"{path}: band count or dtype differs from the first quadrant"
+                win = from_bounds(*q.bounds, transform=transform)
+                col, row = round(win.col_off), round(win.row_off)
+                assert abs(win.col_off - col) < 1e-3 and abs(win.row_off - row) < 1e-3, f"{path}: not aligned to the reference pixel grid"
+                assert (round(win.width), round(win.height)) == (q.width, q.height), f"{path}: pixel size differs from the reference"
+                print(f"{path}: placing {q.width} x {q.height} at column {col}, row {row}", flush=True)
+                for r0 in range(0, q.height, 512):
+                    h = min(512, q.height - r0)
+                    dst.write(q.read(window=Window(0, r0, q.width, h)), window=Window(col, row + r0, q.width, h))
+    print("wrote", out_dir)
+
+
+# helper function to wait until the files are ready to be stitched!!
+def wait_until_readable(paths, timeout=900, interval=10):
+    """Wait until every file opens and all of its blocks can be read; raise after `timeout` seconds."""
+    start = time.time()
+    pending = list(paths)
+    while pending:
+        failed = {}
+        for p in pending:
+            try:
+                with rasterio.open(p) as s:
+                    for _, w in s.block_windows(1):
+                        s.read(window=w)          # a truncated file fails here
+            except Exception as e:
+                failed[p] = str(e)[:70]
+        pending = list(failed)
+        if not pending:
+            return
+        if time.time() - start > timeout:
+            raise RuntimeError(f"Still unreadable after {timeout} s: {failed}")
+        print(f"waiting on {len(pending)} file(s), e.g. {os.path.basename(pending[0])}: {failed[pending[0]]}", flush=True)
+        time.sleep(interval)
+
+
 # helper functions - adjusted from make_priors_chesapeake.py
 
 def create_map_raw_lc_to_idx(class_definitions):
@@ -193,26 +251,6 @@ def compile_and_save_one_hot_lcmap_cc(lcmap_fp, remap_to_idx=True):
     with rasterio.open(lcmap_fp_out, 'w', **prof_out) as f:
         f.write(lcmap_onehot)
 
-
-# def compile_and_save_one_blurred_hot_lcmap_cc(lcmap_onehot_fp,
-#                                           blur_kernel_size=101,
-#                                           blur_sigma=51,
-#                                           device=T.device('cuda:0')):
-    
-#     lcmap_onehot = rasterio.open(lcmap_onehot_fp).read()    
-#     lcmap_onehot = T.tensor(lcmap_onehot, device=device).float()
-    
-#     # guassian blur
-#     blur = GaussianBlur(blur_kernel_size, blur_sigma)
-#     lcmap_onehot_blurred = blur(lcmap_onehot).cpu().numpy()
-    
-
-#     prof_out = rasterio.open(lcmap_onehot_fp).profile.copy()
-    
-#     lcmap_fp_out = lcmap_onehot_fp.replace('lcmap_onehot', 
-#                                          f'lcmap_onehot_blurred_kernelsize_{blur_kernel_size}_sigma_{blur_sigma}')
-#     with rasterio.open(lcmap_fp_out, 'w', **prof_out) as f:
-#         f.write((lcmap_onehot_blurred * 255.).astype(np.uint8))
 
 
 def compile_and_save_one_blurred_hot_lcmap_cc(lcmap_onehot_fp,
@@ -402,40 +440,41 @@ def vis_lc(r, lc_type, renorm=True, reindexed=True):
 if __name__ == "__main__":
     M = pd.DataFrame(recipes, index=targets)[lcmap_names]   
     M.columns = lcmap_codes   
-    # load hand coded matrix
+    ## load hand coded matrix
     cooc_matrix_file1 = M.to_numpy()
-    # when file is saved: 
+    ## when file is saved: 
     #cooc_matrix_file1 = np.load('lcmap_to_targets.npy') # to be changed to be more modular when needed
 
-    ## COME BACK: will need to set this up to be more modular
-    file1_firename = 'rough'
-    lcmap_file1 = pairs_path +  'rough_lcmap.tif'
-    naip_file1 = pairs_path + 'rough_ca_m_3611809_ne_11_060_20180907_20190209_image.tif'
+    ## COME BACK: will need to set this up to be more modular/ take in OTHER input (config? arg?)
+    file1_firename = 'eldorado'
+    lcmap_file1 = pairs_path +  'eldorado_lcmap.tif'
+    naip_file1 = pairs_path + 'eldorado_co_m_3910506_nw_13_1_20110730_20111004_image.tif'
     
-    # 0. split BOTH LCMAP and NAIP into 4 quadrants!
+    ## 0. split BOTH LCMAP into 4 quadrants!
     lcmap_fp = f'{pairs_path}{file1_firename}_lcmap.tif'
     quadrant_files = split_tif_into_quadrants(lcmap_fp, pairs_path)
-    #naip_files = split_tif_into_quadrants(naip_file1, pairs_path)
+    # naip_files = split_tif_into_quadrants(naip_file1, pairs_path) 
+    ##^^ don't need to do this anymore because I stitch the prior back together
 
-    # now everything is done for all 4 quadrats:
+    ## now everything is done for all 4 quadrats:
     for label, tif_path in quadrant_files.items():
         print(f"Processing {label}...")
 
-        # 1. save the onehot LCMAP and blurred onehot_LCMAP
-        # save onehot lcmap
-        #compile_and_save_one_hot_lcmap_cc(tif_path) 
+        ## 1. save the onehot LCMAP and blurred onehot_LCMAP
+        ## save onehot lcmap
+        compile_and_save_one_hot_lcmap_cc(tif_path) 
 
-        # rename file
+        ## rename file
         lcmap_fp_onehot = tif_path.replace('lcmap_','lcmap_onehot_')
         print (lcmap_fp_onehot)
-        # save blurred lcmap
-        # compile_and_save_one_blurred_hot_lcmap_cc(lcmap_fp_onehot,
-        #                                  blur_kernel_size=101,
-        #                                  blur_sigma=31,
-        #                                  device=device) 
+        ## save blurred lcmap
+        compile_and_save_one_blurred_hot_lcmap_cc(lcmap_fp_onehot,
+                                         blur_kernel_size=101,
+                                         blur_sigma=31,
+                                         device=device) 
 
-        # 2. make the priors
-        # where to find this data
+        ## 2. make the priors
+        ## where to find this data
         tiles = [file1_firename]
         #wind_w = 10030  # full cols (for now, I need to come back and edit the function to NOT take a window)
         #wind_h = 12250  # full rows (for now, I need to come back and edit the function to NOT take a window)
@@ -445,6 +484,16 @@ if __name__ == "__main__":
                         cooc_matrix_file1,
                         plot_mapping_matrix=False)
 
+    ## stich the 4 prior tiles back together!
+    reference = naip_file1
+    out_dir = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings.tif'
+    top_left = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings_top_left.tif'
+    top_right = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings_top_right.tif'
+    bottom_left = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings_bottom_left.tif'
+    bottom_right = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings_bottom_right.tif'
+
+    wait_until_readable([top_left, top_right, bottom_left, bottom_right])
+    stitch_quadrants(reference, out_dir, top_left, top_right, bottom_left, bottom_right)
 
 
 
