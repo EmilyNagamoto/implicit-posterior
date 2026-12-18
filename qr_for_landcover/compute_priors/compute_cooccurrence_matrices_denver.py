@@ -9,10 +9,10 @@ sys.path.append(os.path.join(here, "..", "scripts"))
 import landcover_definitions as lc
 
 # number of classes for each LC classification scheme
-num_cs_classes = len(lc.class_definitions["chesapeake_7"])
-num_nlcd_classes = len(lc.class_definitions["nlcd"])
+num_drcog_classes = len(lc.class_definitions["drcog"])
+num_lcmap_classes = len(lc.class_definitions["lcmap"])
 
-# data dir in which the Chesapeake labels can be found
+# data dir in which the drcog labels can be found
 CC_data_dir = os.environ.get(
     "CC_DATA_DIR",
     os.path.join(here, "..", "..", "..", "torchgeo_data",
@@ -28,7 +28,7 @@ def unique_tile_ids_from_dir(data_dir_this):
 def get_cooccurrence_counts(tile_ids_loop, dir_loop):
     """Loop through tile ids to get per-image cooccurrence matrices."""
     counts_by_img = np.zeros(
-        (len(tile_ids_loop), num_cs_classes, num_nlcd_classes), dtype=int
+        (len(tile_ids_loop), num_drcog_classes, num_lcmap_classes), dtype=int
     )
     
     print(f"of  {len(tile_ids_loop)}: ", end = "")
@@ -36,10 +36,12 @@ def get_cooccurrence_counts(tile_ids_loop, dir_loop):
         print(f"{i} ", end = ""); sys.stdout.flush()
 
         hr_labels = rasterio.open(f"{dir_loop}/m_{tile_id}_lc.tif").read()[0]
-        nlcd = rasterio.open(f"{dir_loop}/m_{tile_id}_nlcd.tif").read()[0]
+        lcmap = rasterio.open(f"{dir_loop}/m_{tile_id}_lcmap.tif").read()[0]
         
-        # handle weird case of 128 being nodata in WV
-        nlcd[nlcd == 128] = 0
+        # handle 255 being nodata in 
+        lcmap[lcmap == 255] = 0
+        drcog[drcog== 255] = 0
+        
         
         nlcd_reindexed = lc.map_raw_lc_to_idx["nlcd"][nlcd].astype(np.uint8)
         hr_reindexed = hr_labels.astype(np.uint8)
@@ -68,7 +70,7 @@ def normalize_counts_by_image(counts_by_img):
 
 
 def make_and_save_cooccurrences_by_state(state, year):
-    """Loop over states in the Chesapeake Conservancy dataset."""
+    """enables looping if we want to do more fires/locations in the future?"""
     # get the data dirs
     dir_train = f"{CC_data_dir}/{state}_1m_{year}_extended-debuffered-train_tiles"
     tiles_train = unique_tile_ids_from_dir(dir_train)
@@ -89,10 +91,6 @@ def make_and_save_cooccurrences_by_state(state, year):
 
 
 if __name__ == "__main__":
-    states = ["de", "md", "ny", "pa", "va", "wv"]
-    years = [2013, 2013, 2013, 2013, 2014, 2014]
-
-    for state, year in zip(states, years):
-        print(f"computing cooccurrence matrix for {state} - {year}")
-
-        make_and_save_cooccurrences_by_state(state, year)
+    fire = 'eldorado'
+    print(f"computing cooccurrence matrix for {fire}")
+    make_and_save_cooccurrences_by_state(state, year)

@@ -183,6 +183,104 @@ CHESAPEAKE_7_CLASS_DEFINITIONS = {
     6: ("Impervious (road)","Impervious (road)"),
 }
 
+# Copied from https://www.usgs.gov/special-topics/lcmap/lcmap-class-legend-and-description
+LCMAP_CLASS_DEFINITIONS = {
+    0: ("No Data", "No data value"),
+    1: ("Developed", "Built-up land such as buildings, roads, and other constructed surfaces."),
+    2: ("Cropland", "Land used to produce food, fiber, and fuel, whether vegetated or bare at the time."),
+    3: ("Grass/Shrub", "Land dominated by grasses, forbs, or shrubs: at least 10% grass/shrub cover and under 10% tree cover."),
+    4: ("Tree Cover", "Tree-covered land with tree cover density above 10%."),
+    5: ("Water", "Streams, canals, lakes, reservoirs, bays, or ocean."),
+    6: ("Wetland", "Land where water saturation controls soil, vegetation, and animal communities; a mosaic of water, bare soil, and herbaceous or woody cover."),
+    7: ("Ice/Snow", "Perennial ice and snow that does not fully melt in summer."),
+    8: ("Barren", "Natural soil, sand, or rock with less than 10% vegetation."),
+}
+
+LCMAP_CLASS_DEFINITIONS_NO_ZEROS = {
+    0: ("Developed", "Built-up land such as buildings, roads, and other constructed surfaces."),
+    1: ("Cropland", "Land used to produce food, fiber, and fuel, whether vegetated or bare at the time."),
+    2: ("Grass/Shrub", "Land dominated by grasses, forbs, or shrubs: at least 10% grass/shrub cover and under 10% tree cover."),
+    3: ("Tree Cover", "Tree-covered land with tree cover density above 10%."),
+    4: ("Water", "Streams, canals, lakes, reservoirs, bays, or ocean."),
+    5: ("Wetland", "Land where water saturation controls soil, vegetation, and animal communities; a mosaic of water, bare soil, and herbaceous or woody cover."),
+    6: ("Ice/Snow", "Perennial ice and snow that does not fully melt in summer."),
+    7: ("Barren", "Natural soil, sand, or rock with less than 10% vegetation."),
+}
+
+LCMAP_CLASS_COLORS = {
+    0: (0, 0, 0, 0),
+    1: (255, 50, 50, 255),     # Developed
+    2: (190, 140, 90, 255),    # Cropland
+    3: (230, 240, 210, 255),   # Grass/Shrub
+    4: (28, 99, 48, 255),      # Tree Cover
+    5: (0, 112, 255, 255),     # Water
+    6: (179, 217, 255, 255),   # Wetland
+    7: (255, 255, 255, 255),   # Ice/Snow
+    8: (179, 174, 163, 255),   # Barren
+}
+
+LCMAP_CLASS_COLORS_NO_ZEROS = {
+    0: (255, 50, 50, 255),     # Developed
+    1: (190, 140, 90, 255),    # Cropland
+    2: (230, 240, 210, 255),   # Grass/Shrub
+    3: (28, 99, 48, 255),      # Tree Cover
+    4: (0, 112, 255, 255),     # Water
+    5: (179, 217, 255, 255),   # Wetland
+    6: (255, 255, 255, 255),   # Ice/Snow
+    7: (179, 174, 163, 255),   # Barren
+}
+
+DRCOG_CLASS_DEFINITIONS = {
+    0: ("No Data", "No data value"),
+    1: ("structures", "NLCD: Developed- High Intensity, Medium Intensity, Low Intensity, Open Space"),
+    2: ("impervious surfaces", "NLCD: Imperviousness Percent, Imperviousness Descriptor"),
+    3: ("water", "NLCD: Open Water"),
+    4: ("grassland/prairie", "NLCD: Herbaceous grassland"),
+    5: ("tree canopy", "NLCD: Tree Canopy Cover, Dec forest, Evergreen forest, Mixed forest"),
+    6: ("irrigated lands/turf", "NLCD: Developed- High Intensity, Medium Intensity, Low Intensity, Open Space"),
+    7: ("barren/rock", "NLCD: Barren land"),
+    8: ("cropland", "NLCD: Cropland, Hay/pasture"),
+    9: ("shrubland/scrubland", "NLCD: shrub/scrub"),
+}
+
+DRCOG_CLASS_DEFINITIONS_NO_ZEROS = {
+    0: ("structures", "NLCD: Developed- High Intensity, Medium Intensity, Low Intensity, Open Space"),
+    1: ("impervious surfaces", "NLCD: Imperviousness Percent, Imperviousness Descriptor"),
+    2: ("water", "NLCD: Open Water"),
+    3: ("grassland/prairie", "NLCD: Herbaceous grassland"),
+    4: ("tree canopy", "NLCD: Tree Canopy Cover, Dec forest, Evergreen forest, Mixed forest"),
+    5: ("irrigated lands/turf", "NLCD: Developed- High Intensity, Medium Intensity, Low Intensity, Open Space"),
+    6: ("barren/rock", "NLCD: Barren land"),
+    7: ("cropland", "NLCD: Cropland, Hay/pasture"),
+    8: ("shrubland/scrubland", "NLCD: shrub/scrub"),
+}
+
+DRCOG_CLASS_COLORS = {
+    0: (255, 255, 255, 255), # no data
+    1: (171, 0, 0, 255), # structures, from NLCD Developed High Intensity
+    2: (156, 156, 156, 255), # impervious, from CC Impervious
+    3: (70, 107, 159, 255), # water, from CC Water
+    4: (223, 223, 194, 255), # grass, from NLCD Grassland/Herbaceous
+    5: (38, 115, 0, 255), # tree, from CC Tree Canopy
+    6: (163, 255, 115, 255), # irrigated, from CC Low Vegetation
+    7: (179, 172, 159, 255), # barren, from NLCD Barren
+    8: (171, 108, 40, 255), # crops, from NLCD Cultivated Crops
+    9: (204, 184, 121, 255), # shrub, from NLCD shrub
+}
+
+DRCOG_CLASS_COLORS_NO_ZEROS = {
+    0: (171, 0, 0, 255), # structures, from NLCD Developed High Intensity
+    1: (156, 156, 156, 255), # impervious, from CC Impervious
+    2: (70, 107, 159, 255), # water, from CC Water
+    3: (223, 223, 194, 255), # grass, from NLCD Grassland/Herbaceous
+    4: (38, 115, 0, 255), # tree, from CC Tree Canopy
+    5: (163, 255, 115, 255), # irrigated, from CC Low Vegetation
+    6: (179, 172, 159, 255), # barren, from NLCD Barren
+    7: (171, 108, 40, 255), # crops, from NLCD Cultivated Crops
+    8: (204, 184, 121, 255), # shrub, from NLCD shrub
+}
+
+
 def get_colors(class_colors):
     return np.array([class_colors[c] for c in class_colors.keys()]) / 255.0
     
@@ -200,6 +298,10 @@ lc_colors = {
     'chesapeake_5': get_colors(CHESAPEAKE_5_CLASS_COLORS),
     'chesapeake_4': get_colors(CHESAPEAKE_4_CLASS_COLORS),
     'chesapeake_4_no_zeros': get_colors(CHESAPEAKE_4_NO_ZEROS_CLASS_COLORS),
+    'lcmap': get_colors(LCMAP_CLASS_COLORS),
+    'lcmap_no_zeros': get_colors(LCMAP_CLASS_COLORS_NO_ZEROS),
+    'drcog': get_colors(DRCOG_CLASS_COLORS),
+    'drcog_no_zeros': get_colors(DRCOG_CLASS_COLORS_NO_ZEROS),
 }
 
 lc_cmaps = {}
@@ -210,6 +312,10 @@ map_raw_lc_to_idx = {
     'nlcd': create_map_raw_lc_to_idx(NLCD_CLASS_DEFINITIONS),
     'enviroatlas': create_map_raw_lc_to_idx(ENVIROATLAS_CLASS_DEFINITIONS),
     'chesapeake_4_no_zeros': create_map_raw_lc_to_idx(CHESAPEAKE_4_NO_ZEROS_CLASS_DEFINITIONS),
+    'lcmap' : create_map_raw_lc_to_idx(LCMAP_CLASS_DEFINITIONS),
+    'lcmap_no_zeros': create_map_raw_lc_to_idx(LCMAP_CLASS_DEFINITIONS_NO_ZEROS),
+    'drcog' : create_map_raw_lc_to_idx(DRCOG_CLASS_DEFINITIONS),
+    'drcog_no_zeros': create_map_raw_lc_to_idx(DRCOG_CLASS_DEFINITIONS_NO_ZEROS),
 }
 
 class_definitions = {
@@ -219,6 +325,10 @@ class_definitions = {
     'chesapeake_5': list(CHESAPEAKE_5_CLASS_DEFINITIONS.values()),
     'chesapeake_4': list(CHESAPEAKE_4_CLASS_DEFINITIONS.values()),
     'chesapeake_4_no_zeros': list(CHESAPEAKE_4_NO_ZEROS_CLASS_DEFINITIONS.values()),
+    'lcmap': list(LCMAP_CLASS_DEFINITIONS.values()),
+    'lcmap_no_zeros': list(LCMAP_CLASS_DEFINITIONS_NO_ZEROS.values()),
+    'drcog': list(DRCOG_CLASS_DEFINITIONS.values()),
+    'drcog_no_zeros': list(DRCOG_CLASS_DEFINITIONS_NO_ZEROS.values()),
 }
 
 
@@ -242,6 +352,18 @@ def make_legend_figure(lc_type):
     elif lc_type == 'chesapeake_4_no_zeros':
         class_color_dict = CHESAPEAKE_4_NO_ZEROS_CLASS_COLORS
         class_name_dict = CHESAPEAKE_4_NO_ZEROS_CLASS_DEFINITIONS
+    elif lc_type == 'drcog':
+        class_color_dict = DRCOG_CLASS_COLORS
+        class_name_dict = DRCOG_CLASS_DEFINITIONS
+    elif lc_type == 'drcog_no_zeros':
+        class_color_dict = DRCOG_CLASS_COLORS_NO_ZEROS
+        class_name_dict = DRCOG_CLASS_DEFINITIONS_NO_ZEROS
+    elif lc_type == 'lcmap':
+        class_color_dict = LCMAP_CLASS_COLORS
+        class_name_dict = LCMAP_CLASS_DEFINITIONS
+    elif lc_type == 'lcmap_no_zeros':
+        class_color_dict = LCMAP_CLASS_COLORS_NO_ZEROS
+        class_name_dict = LCMAP_CLASS_DEFINITIONS_NO_ZEROS
     else:
         print(f'landcover type {lc_type} not recognized')
     

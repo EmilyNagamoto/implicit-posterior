@@ -35,33 +35,6 @@ else:
 # path to files / config
 # -------------------------------------------------------------------
 
-## COME BACK: I think this belongs in the landcover_definitions file!
-# Copied from https://www.usgs.gov/special-topics/lcmap/lcmap-class-legend-and-description
-LCMAP_CLASS_DEFINITIONS = {
-    0: ("No Data", "No data value"),
-    1: ("Developed", "Built-up land such as buildings, roads, and other constructed surfaces."),
-    2: ("Cropland", "Land used to produce food, fiber, and fuel, whether vegetated or bare at the time."),
-    3: ("Grass/Shrub", "Land dominated by grasses, forbs, or shrubs: at least 10% grass/shrub cover and under 10% tree cover."),
-    4: ("Tree Cover", "Tree-covered land with tree cover density above 10%."),
-    5: ("Water", "Streams, canals, lakes, reservoirs, bays, or ocean."),
-    6: ("Wetland", "Land where water saturation controls soil, vegetation, and animal communities; a mosaic of water, bare soil, and herbaceous or woody cover."),
-    7: ("Ice/Snow", "Perennial ice and snow that does not fully melt in summer."),
-    8: ("Barren", "Natural soil, sand, or rock with less than 10% vegetation."),
-}
-
-# Copied from the embedded color table in the lCMAP files (above)
-LCMAP_CLASS_COLORS = {
-    0: (0, 0, 0, 0),
-    1: (255, 50, 50, 255),     # Developed
-    2: (190, 140, 90, 255),    # Cropland
-    3: (230, 240, 210, 255),   # Grass/Shrub
-    4: (28, 99, 48, 255),      # Tree Cover
-    5: (0, 112, 255, 255),     # Water
-    6: (179, 217, 255, 255),   # Wetland
-    7: (255, 255, 255, 255),   # Ice/Snow
-    8: (179, 174, 163, 255),   # Barren
-}
-
 # -----------------------------------------------------------------------
 # hand-coded target distribution (for now)
 # -----------------------------------------------------------------------
@@ -221,23 +194,14 @@ def wait_until_readable(paths, timeout=900, interval=10):
 
 # helper functions - adjusted from make_priors_chesapeake.py
 
-def create_map_raw_lc_to_idx(class_definitions):
-    LC_TO_IDX = np.zeros(np.array(list(class_definitions.keys())).max() + 1, dtype=np.uint8)
-    for i, k in enumerate(class_definitions.keys()):
-        LC_TO_IDX[k] = i
-    return LC_TO_IDX  
-
-def get_colors(class_colors):
-    return np.array([class_colors[c] for c in class_colors.keys()]) / 255.0
-
 def compile_and_save_one_hot_lcmap_cc(lcmap_fp, remap_to_idx=True):
     # this creates lookup table for lcmap codes and positions 
-    if remap_to_idx: 
-        lcmap = create_map_raw_lc_to_idx(LCMAP_CLASS_DEFINITIONS)[rasterio.open(lcmap_fp).read()[0]]
+    if remap_to_idx:
+        lcmap = lc.map_raw_lc_to_idx['lcmap'][rasterio.open(lcmap_fp).read()[0]]
     else:
         lcmap = rasterio.open(lcmap_fp).read()[0]
         
-    num_classes = len(get_colors(LCMAP_CLASS_COLORS))
+    num_classes = len(lc.lc_colors['lcmap'])
     lcmap_onehot = np.zeros((num_classes, lcmap.shape[0],lcmap.shape[1]))
     for c in range(num_classes):
         lcmap_onehot[c][lcmap == c] = 1
@@ -413,28 +377,6 @@ def make_and_save_priors_cc(tiles,
         t2 = time.time()
         print(t2-t1, ' seconds')
 
-
-def vis_lc(r, lc_type, renorm=True, reindexed=True):
-    colors = get_colors(lc_type)
-    
-    sparse = r.shape[0] != len(colors)
-    colors_cycle  = range(0, len(colors))
-   #    colors_cycle  = range(len(colors))
-    if sparse:
-        z = np.zeros((3,) + r.shape)
-        s = r
-        for c in colors_cycle:
-            for ch in range(3):
-                z[ch] += colors[c][ch] * (s == c).astype(float)
-        
-    else:
-        z = np.zeros((3,) + r.shape[1:])
-        if renorm: s = r / r.sum(0)
-        else: s = r
-        for c in colors_cycle:
-            for ch in range(3):
-                z[ch] += colors[c][ch] * s[c] 
-    return z
 
 
 if __name__ == "__main__":
