@@ -14,7 +14,7 @@ program:
 
 experiment:
   task: "naip_lcmap_learn_on_prior"
-  name: "eldorado_full_prior_qr"
+  name: "eldorado_drcog_prior_qr"
   module:
     segmentation_model: "fcn"
     activation_layer: "logsoftmax" 
@@ -24,14 +24,21 @@ experiment:
     learning_rate_schedule_patience: 4
     num_filters: 256
     loss: qr_forward
-    class_names: [Developed, Cropland, Grass/Shrub, Tree Cover, Water, Wetland, Ice/Snow, Barren]
-    class_colors: [[255, 50, 50], [190, 140, 90], [230, 240, 210], [28, 99, 48],
-                   [0, 112, 255], [179, 217, 255], [255, 255, 255], [179, 174, 163]]
+    ## for drcog:
+    n_classes: 9
+    class_names: ['structures', 'impervious surfaces', 'water', 'grassland/prairie', 'tree canopy', 'irrigated lands/turf', 'barren/rock', 'cropland','shrubland/scrubland']
+    class_colors: [[171, 0, 0, 255], [156, 156, 156, 255], [70, 107, 159, 255], [223, 223, 194, 255], [38, 115, 0, 255],
+    [163, 255, 115, 255], [179, 172, 159, 255], [171, 108, 40, 255], [204, 184, 121, 255]]
+    ## for LCMAP only:
+    # n_classes: 8
+    # class_names: [Developed, Cropland, Grass/Shrub, Tree Cover, Water, Wetland, Ice/Snow, Barren]
+    # class_colors: [[255, 50, 50], [190, 140, 90], [230, 240, 210], [28, 99, 48],
+    #                [0, 112, 255], [179, 217, 255], [255, 255, 255], [179, 174, 163]]
   datamodule:
     pairs:
       pilot_tile:
         naip: eldorado_co_m_3910506_nw_13_1_20110730_20111004_image.tif
-        prior: eldorado_prior_from_cooccurrences_101_31_no_osm_no_buildings.tif
+        prior: eldorado_prior_from_drcog_101_31_no_osm_no_buildings.tif
     train_splits: [pilot_tile]
     val_splits: []
     test_splits: []

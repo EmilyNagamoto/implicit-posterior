@@ -262,7 +262,7 @@ def make_and_save_priors_cc(tiles,
     building_idx_cc = 1
     water_idx_cc = 5
         
-    if version == 'from_cooccurrences_101_31_no_osm_no_buildings':
+    if (version == 'from_cooccurrences_101_31_no_osm_no_buildings') | (version == 'from_drcog_101_31_no_osm_no_buildings'):
         lcmap_blur_kernelsize = 101
         lcmap_blur_sigma = 31
         ignore_osm = True
@@ -380,13 +380,19 @@ def make_and_save_priors_cc(tiles,
 
 
 if __name__ == "__main__":
-    M = pd.DataFrame(recipes, index=targets)[lcmap_names]   
-    M.columns = lcmap_codes   
-    ## load hand coded matrix
-    cooc_matrix_file1 = M.to_numpy()
-    ## when file is saved: 
-    #cooc_matrix_file1 = np.load('lcmap_to_targets.npy') # to be changed to be more modular when needed
-
+ 
+    drcog = True
+    if drcog:
+        path_cooc = "/home/jovyan/data-store/implicit-posterior/qr_for_landcover/compute_priors/cooccurrence_matrices/lcmap_drcog/"
+        cooc_matrix_file1 = np.load(path_cooc+"avg_lcmap_eldorado_train_label_cooccurrences.npy") # to be changed to be more modular when needed
+        version = 'from_drcog_101_31_no_osm_no_buildings'
+    else: 
+        M = pd.DataFrame(recipes, index=targets)[lcmap_names]   
+        M.columns = lcmap_codes   
+        ## load hand coded matrix
+        cooc_matrix_file1 = M.to_numpy()    
+        version = 'from_cooccurrences_101_31_no_osm_no_buildings'
+                                    
     ## COME BACK: will need to set this up to be more modular/ take in OTHER input (config? arg?)
     file1_firename = 'eldorado'
     lcmap_file1 = pairs_path +  'eldorado_lcmap.tif'
@@ -422,17 +428,17 @@ if __name__ == "__main__":
         #wind_h = 12250  # full rows (for now, I need to come back and edit the function to NOT take a window)
         make_and_save_priors_cc(tiles,  
                         pairs_path, label, #wind_w, wind_h,
-                        'from_cooccurrences_101_31_no_osm_no_buildings',  
+                        version,  
                         cooc_matrix_file1,
                         plot_mapping_matrix=False)
 
     ## stich the 4 prior tiles back together!
     reference = naip_file1
-    out_dir = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings.tif'
-    top_left = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings_top_left.tif'
-    top_right = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings_top_right.tif'
-    bottom_left = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings_bottom_left.tif'
-    bottom_right = pairs_path+file1_firename+'_prior_from_cooccurrences_101_31_no_osm_no_buildings_bottom_right.tif'
+    out_dir = pairs_path+file1_firename+'_prior_'+version+'.tif'
+    top_left = pairs_path+file1_firename+'_prior_'+version+'_top_left.tif'
+    top_right = pairs_path+file1_firename+'_prior_'+version+'_top_right.tif'
+    bottom_left = pairs_path+file1_firename+'_prior_'+version+'_bottom_left.tif'
+    bottom_right = pairs_path+file1_firename+'_prior_'+version+'_bottom_right.tif'
 
     wait_until_readable([top_left, top_right, bottom_left, bottom_right])
     stitch_quadrants(reference, out_dir, top_left, top_right, bottom_left, bottom_right)
